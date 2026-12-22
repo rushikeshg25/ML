@@ -1,0 +1,12 @@
+notebook
+jupyterlab
+ipykernel
+ipywidgets
+matplotlib
+numpy
+pandas
+scikit-learn
+seaborn
+tqdm
+torch
+torchvision

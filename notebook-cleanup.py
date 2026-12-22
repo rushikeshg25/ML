@@ -1,23 +1,34 @@
+import argparse
 import json
-import sys
+from pathlib import Path
 
-if len(sys.argv) < 2:
-    print("Usage: python notebook-cleanup.py <input_file> [output_file]")
-    print("Example: python notebook-cleanup.py notebook.ipynb notebook_fixed.ipynb")
-    sys.exit(1)
 
-input_file = sys.argv[1]
-output_file = sys.argv[2] if len(sys.argv) > 2 else input_file.replace('.ipynb', '_fixed.ipynb')
+def clean_metadata(metadata):
+    for widget in metadata.get("widgets", {}).values():
+        if isinstance(widget, dict):
+            widget.setdefault("state", {})
 
-with open(input_file) as f:
-    nb = json.load(f)
 
-for cell in nb['cells']:
-    if 'widgets' in cell.get('metadata', {}):
-        for w in cell['metadata']['widgets'].values():
-            w.setdefault('state', {})
+def main():
+    parser = argparse.ArgumentParser(description="Repair missing notebook widget state")
+    parser.add_argument("source", type=Path)
+    parser.add_argument("destination", nargs="?", type=Path)
+    args = parser.parse_args()
+    source = args.source
+    if source.suffix.lower() != ".ipynb":
+        parser.error("expected an .ipynb source")
+    destination = args.destination or source.with_name(source.stem + "_fixed.ipynb")
+    if destination.exists() and destination.samefile(source):
+        parser.error("output must differ from the source")
 
-with open(output_file, "w") as f:
-    json.dump(nb, f, indent=2)
+    notebook = json.loads(source.read_text(encoding="utf-8"))
+    clean_metadata(notebook.get("metadata", {}))
+    for cell in notebook["cells"]:
+        clean_metadata(cell.get("metadata", {}))
 
-print(f"Cleaned notebook saved to: {output_file}")
+    destination.write_text(json.dumps(notebook, indent=2) + "\n", encoding="utf-8")
+    print(f"Cleaned notebook saved to {destination}")
+
+
+if __name__ == "__main__":
+    main()
